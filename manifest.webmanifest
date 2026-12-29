@@ -1,0 +1,2 @@
+{ "name": "Computer manager", "short_name": "Computers", "start_url": "./", "display": "standalone", "background_color": "#e9eef1", "theme_color": "#e9eef1",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }, { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }] }

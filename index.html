@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+<title>Computer manager</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-512.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<main>
+  <section id="door" hidden>
+    <h1>Connect this device</h1>
+    <p>This page needs a GitHub key that opens only <b>computer-manager-data</b>. You do this once on each device.</p>
+    <ol>
+      <li><a href="https://github.com/settings/personal-access-tokens/new?name=Computer+manager&amp;description=Control+page+for+my+computers&amp;contents=write" target="_blank" rel="noopener">Create a key on GitHub</a></li>
+      <li>Under Repository access, choose <b>Only select repositories</b>, then <b>computer-manager-data</b>.</li>
+      <li>Under Permissions, check that <b>Contents</b> says <b>Read and write</b>.</li>
+      <li>Create the key, copy it and paste it here.</li>
+    </ol>
+    <form id="key-form">
+      <label for="key">GitHub key</label>
+      <input id="key" type="password" autocomplete="off" spellcheck="false" required>
+      <button class="main" type="submit">Connect</button>
+    </form>
+    <p id="door-says" class="says" role="alert"></p>
+    <p class="quiet">The key stays in this browser. Don't connect a computer you share.</p>
+  </section>
+  <section id="room" hidden>
+    <p class="to"><a href="skill-health/">Skill health →</a></p>
+    <h1 id="count">Loading your computers…</h1>
+    <p id="fresh" class="quiet"></p>
+    <p id="trouble" class="says" role="alert"></p>
+    <div id="cards"></div>
+    <p class="foot"><button id="forget" type="button">Disconnect this device</button></p>
+  </section>
+</main>
+<template id="card">
+  <article>
+    <div class="load"><p class="big"></p><p class="state"></p><p class="mem"></p></div>
+    <div class="rest">
+      <div class="head"><h2></h2><span class="onoff"></span><button class="switch" type="button" role="switch"><i></i></button></div>
+      <div class="gauge"><input type="range" min="0" max="100" step="5"></div>
+      <div class="under"><span class="run"></span><span class="limit"></span></div>
+      <label class="here"><span>Limit while you use it</span><input type="range" min="10" max="100" step="5"><output></output></label>
+      <p class="note" role="status"></p>
+    </div>
+  </article>
+</template>
+</body>
+</html>

@@ -1,0 +1,105 @@
+import { store } from './store.js';
+
+const $ = (id) => document.getElementById(id);
+const KEY = 'computer-manager-key', EVERY = 20000;
+const cards = new Map();   // name -> { el, c, saving, touching, failed }
+let github = null, loadedAt = 0, timer = 0;
+
+const key = { get() { try { return localStorage.getItem(KEY); } catch { return null; } }, set(v) { try { v ? localStorage.setItem(KEY, v) : localStorage.removeItem(KEY); } catch { /* blocked: it lasts until the page closes */ } } };
+const when = (ms) => {
+  const d = new Date(ms), time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return d.toDateString() === new Date().toDateString() ? time : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + time;
+};
+
+function draw(card) {
+  const { el, c } = card, q = (s) => el.querySelector(s), now = c.using ? Math.min(c.level, c.here) : c.level, over = c.online && c.on && c.cpu > now;
+  el.className = (c.online ? '' : 'away ') + (over ? 'over' : '');
+  q('h2').textContent = c.name;
+  q('.big').replaceChildren(...(c.online ? [String(c.cpu), Object.assign(document.createElement('small'), { textContent: '%' })] : ['–']));
+  q('.state').textContent = !c.online ? 'offline' : over ? 'busy, over its limit' : c.using ? 'busy, you’re using it' : 'busy now';
+  q('.mem').textContent = c.online ? `${c.free} of ${c.memory} GB free` : '';
+  q('.onoff').textContent = c.on ? 'On' : 'Off';
+  const s = q('.switch'); s.setAttribute('aria-checked', c.on); s.setAttribute('aria-label', `${c.name} may work`); s.disabled = card.saving;
+  const h = q('.here input'); h.disabled = card.saving; h.setAttribute('aria-label', `${c.name}: how busy it may get while you use it, in percent`);
+  if (!card.touching) h.value = Math.min(c.here, c.level);
+  q('.here output').textContent = Number(h.value) >= c.level ? 'Same' : h.value + '%';
+  const r = q('.gauge input'); r.disabled = card.saving; r.setAttribute('aria-label', `${c.name}: how busy it may get, in percent`);
+  if (!card.touching) r.value = c.level;
+  q('.gauge').style.setProperty('--cpu', (c.online ? c.cpu : 0) / 100);
+  q('.run').textContent = c.online ? (c.running.length ? 'Claude is running ' + c.running.join(', ') : 'Claude isn’t running anything') : c.seen ? 'Last seen ' + when(c.seen) : 'Hasn’t reported in yet';
+  q('.limit').textContent = `Limit ${r.value}%`;
+  const note = q('.note'); note.classList.toggle('bad', !!card.failed);
+  note.textContent = card.failed || (card.saving ? 'Saving…' : c.seen && !c.applied ? (c.online ? 'Saved. It follows within about a minute.' : 'Saved. It follows when it’s back online.')
+    : c.online && c.claude === false ? 'Claude Code wasn’t found here, so it can’t take work.' : over ? `New heavy work waits until it’s under ${now}%.` : c.online && !c.sees && c.here < c.level ? 'It can’t tell when you’re using it, so only the main limit counts.' : '');
+}
+
+function cardFor(name) {
+  if (cards.has(name)) return cards.get(name);
+  const el = $('card').content.firstElementChild.cloneNode(true), card = { el, c: null, saving: false, touching: false, failed: '' };
+  const r = el.querySelector('.gauge input'), h = el.querySelector('.here input');
+  el.querySelector('.switch').addEventListener('click', () => change(card, { on: !card.c.on }));
+  r.addEventListener('input', () => { card.touching = true; if (r.value < 10) r.value = 10; draw(card); });
+  r.addEventListener('change', () => { card.touching = false; const level = Number(r.value); if (level !== card.c.level) change(card, { level }); else draw(card); });
+  h.addEventListener('input', () => { card.touching = true; if (Number(h.value) > card.c.level) h.value = card.c.level; draw(card); });
+  h.addEventListener('change', () => { card.touching = false; const here = Number(h.value) >= card.c.level ? 100 : Number(h.value); if (here !== card.c.here) change(card, { here }); else draw(card); });
+  cards.set(name, card); $('cards').append(el);
+  return card;
+}
+
+async function change(card, what) {
+  if (card.saving) return;
+  const before = card.c;
+  card.saving = true; card.failed = ''; card.c = { ...before, ...what, applied: false }; draw(card);
+  try { await github.save(before.name, what); }
+  catch (e) { card.c = before; card.failed = 'Not saved. ' + (e.kind ? e.message : 'Something went wrong. Try again.'); }
+  card.saving = false; draw(card);
+}
+
+function header() {
+  const all = [...cards.values()], online = all.filter((x) => x.c.online).length;
+  $('count').textContent = all.length ? `${online} of ${all.length} computers online` : 'No computer has reported in yet';
+  $('fresh').textContent = all.length ? `Checked at ${when(loadedAt)}` : 'Each computer shows up here a minute or so after it gets the update.';
+}
+
+async function refresh() {
+  clearTimeout(timer);
+  const mine = github;
+  const busy = new Set([...cards].filter(([, x]) => x.saving).map(([n]) => n));   // a reading taken during a save could show the old setting
+  try {
+    const found = await mine.load();
+    if (mine !== github) return true;
+    loadedAt = Date.now(); $('trouble').textContent = '';
+    for (const c of found) { const card = cardFor(c.name); if (busy.has(c.name) || card.saving) continue; card.c = c; draw(card); }
+    for (const [n, x] of cards) if (!found.some((c) => c.name === n)) { x.el.remove(); cards.delete(n); }
+    header();
+    return true;
+  } catch (e) {
+    if (mine !== github) return true;
+    const text = e.kind ? e.message : 'GitHub’s answer couldn’t be read. Try again in a minute.';
+    if (!loadedAt) return text;
+    $('trouble').textContent = text + ` These are the readings from ${when(loadedAt)}.`;
+    return true;
+  } finally { if (mine === github && github && !document.hidden) timer = setTimeout(refresh, EVERY); }
+}
+
+async function connect(k) {
+  github = store({ key: k }); loadedAt = 0;
+  let ok;
+  try { await github.narrow(); ok = await refresh(); } catch (e) { ok = e.message; if (e.kind === 'wide') key.set(''); }
+  if (ok === true) { key.set(k); $('door').hidden = true; $('room').hidden = false; return ''; }
+  clearTimeout(timer); github = null;
+  return ok;
+}
+function door(text = '') { $('room').hidden = true; $('door').hidden = false; $('door-says').textContent = text; }
+
+$('key-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const b = e.target.querySelector('button'); b.disabled = true; b.textContent = 'Connecting…'; $('door-says').textContent = '';
+  $('door-says').textContent = await connect($('key').value.trim());
+  b.disabled = false; b.textContent = 'Connect'; if (!$('door-says').textContent) $('key').value = '';
+});
+$('forget').addEventListener('click', () => { key.set(''); github = null; clearTimeout(timer); cards.clear(); $('cards').replaceChildren(); door(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && github) refresh(); });
+
+const saved = key.get();
+if (saved) { $('room').hidden = false; connect(saved).then((text) => { if (text) { $('key').value = key.get() || ''; door(text); } }); } else door();
