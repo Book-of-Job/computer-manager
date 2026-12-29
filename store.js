@@ -53,7 +53,8 @@ export function store({ key, repo = 'winkyfaceemoji/computer-manager-data', api 
       const s = said[name], ago = s ? (now - Date.parse(s.at)) / 1000 : null;
       const want = clean(wanted[name]);
       return { name, ...want, ago, seen: s ? Date.parse(s.at) : null, online: ago !== null && Math.abs(ago) <= ONLINE, cpu: number(s?.cpu), free: number(s?.free), memory: number(s?.memory),
-        running: Array.isArray(s?.running) ? s.running.map(String) : [], claude: s?.claude ?? null, using: s?.using === true, sees: s?.sees !== false, applied: !!s && s.on === want.on && s.level === want.level && s.here === want.here };
+        running: Array.isArray(s?.running) ? s.running.map(String) : [], claude: s?.claude ?? null, cores: number(s?.cores), speed: number(s?.speed), gpu: typeof s?.gpu === 'string' ? s.gpu : '', gpuGb: number(s?.gpu_gb), disk: number(s?.disk),
+        takes: typeof s?.takes === 'string' ? s.takes : '', task: s?.task && typeof s.task === 'object' ? { title: String(s.task.title), project: String(s.task.project) } : null, using: s?.using === true, sees: s?.sees !== false, applied: !!s && s.on === want.on && s.level === want.level && s.here === want.here };
     });
   }
 

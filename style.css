@@ -14,9 +14,9 @@ body { font: 15px/1.5 Plex, system-ui, sans-serif; background: var(--ground); co
 main { max-width: 760px; margin: 0 auto; padding: 28px 24px 40px; }
 h1 { font-size: 26px; font-weight: 600; letter-spacing: -.01em; line-height: 1.25; }
 h2 { font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
-.quiet, .state, .mem, .under, .onoff { color: var(--quiet); }
+.quiet, .state, .mem, .under, .onoff, .size { color: var(--quiet); }
 .says { color: var(--bad); font-weight: 600; }
-.says:empty, .note:empty, .mem:empty { display: none; }
+.says:empty, .note:empty, .mem:empty, .size:empty, .task:empty { display: none; }
 a { color: var(--accent); }
 button, input { font: inherit; color: inherit; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
@@ -51,6 +51,8 @@ article { background: var(--card); border-radius: 14px; padding: 20px 22px; disp
 .here output { margin-left: auto; flex: none; }
 .run { min-width: 0; overflow-wrap: anywhere; }
 .limit { flex: none; }
+.task { font-weight: 600; overflow-wrap: anywhere; }
+.size { margin-top: 10px; overflow-wrap: anywhere; }
 .note { margin-top: 6px; }
 .note.bad { color: var(--bad); font-weight: 600; }
 .foot { margin-top: 24px; }

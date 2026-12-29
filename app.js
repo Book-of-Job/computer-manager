@@ -3,6 +3,8 @@ import { store } from './store.js';
 const $ = (id) => document.getElementById(id);
 const KEY = 'computer-manager-key', EVERY = 20000;
 const cards = new Map();   // name -> { el, c, saving, touching, failed }
+// Why it takes no tasks from other computers (`ready` in manager/tasks.py), and what to do about it.
+const TAKES = { 'signed out': 'Claude Code is signed out here, so other computers can’t send it tasks. Open Claude Code there and sign in.', 'no access': 'It can’t reach your GitHub projects, so other computers can’t send it tasks.' };
 let github = null, loadedAt = 0, timer = 0;
 
 const key = { get() { try { return localStorage.getItem(KEY); } catch { return null; } }, set(v) { try { v ? localStorage.setItem(KEY, v) : localStorage.removeItem(KEY); } catch { /* blocked: it lasts until the page closes */ } } };
@@ -10,6 +12,13 @@ const when = (ms) => {
   const d = new Date(ms), time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   return d.toDateString() === new Date().toDateString() ? time : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + time;
 };
+
+// What a computer can do, in words. Speed is measured, so it only means something next to the others.
+function size(c) {
+  const best = [...cards.values()].map((x) => x.c).filter((x) => x?.speed).sort((a, b) => b.speed - a.speed)[0];
+  const speed = !c.cores ? '' : !c.speed ? 'speed not measured yet' : best.name === c.name ? (cards.size > 1 ? 'the fastest' : '') : `${Math.max(1, Math.round((100 * c.speed) / best.speed))}% as fast as ${best.name}`;
+  return [c.cores ? `${c.cores} cores` : '', speed, c.gpu ? c.gpu + (c.gpuGb >= 1 ? ` (${Math.round(c.gpuGb)} GB)` : '') : '', c.cores && c.disk !== null ? `${c.disk} GB disk free` : ''].filter(Boolean).join(' · ');
+}
 
 function draw(card) {
   const { el, c } = card, q = (s) => el.querySelector(s), now = c.using ? Math.min(c.level, c.here) : c.level, over = c.online && c.on && c.cpu > now;
@@ -27,10 +36,12 @@ function draw(card) {
   if (!card.touching) r.value = c.level;
   q('.gauge').style.setProperty('--cpu', (c.online ? c.cpu : 0) / 100);
   q('.run').textContent = c.online ? (c.running.length ? 'Claude is running ' + c.running.join(', ') : 'Claude isn’t running anything') : c.seen ? 'Last seen ' + when(c.seen) : 'Hasn’t reported in yet';
+  q('.task').textContent = c.online && c.task ? `Working on “${c.task.title}” in ${c.task.project}` : '';
+  q('.size').textContent = size(c);
   q('.limit').textContent = `Limit ${r.value}%`;
   const note = q('.note'); note.classList.toggle('bad', !!card.failed);
   note.textContent = card.failed || (card.saving ? 'Saving…' : c.seen && !c.applied ? (c.online ? 'Saved. It follows within about a minute.' : 'Saved. It follows when it’s back online.')
-    : c.online && c.claude === false ? 'Claude Code wasn’t found here, so it can’t take work.' : over ? `New heavy work waits until it’s under ${now}%.` : c.online && !c.sees && c.here < c.level ? 'It can’t tell when you’re using it, so only the main limit counts.' : '');
+    : c.online && c.claude === false ? 'Claude Code wasn’t found here, so it can’t take work.' : c.online && c.on && TAKES[c.takes] ? TAKES[c.takes] : over ? `New heavy work waits until it’s under ${now}%.` : c.online && !c.sees && c.here < c.level ? 'It can’t tell when you’re using it, so only the main limit counts.' : '');
 }
 
 function cardFor(name) {
@@ -69,7 +80,8 @@ async function refresh() {
     const found = await mine.load();
     if (mine !== github) return true;
     loadedAt = Date.now(); $('trouble').textContent = '';
-    for (const c of found) { const card = cardFor(c.name); if (busy.has(c.name) || card.saving) continue; card.c = c; draw(card); }
+    for (const c of found) { const card = cardFor(c.name); if (busy.has(c.name) || card.saving) continue; card.c = c; }
+    for (const x of cards.values()) if (x.c) draw(x);   // after all are in: speed compares them
     for (const [n, x] of cards) if (!found.some((c) => c.name === n)) { x.el.remove(); cards.delete(n); }
     header();
     return true;
