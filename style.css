@@ -3,7 +3,7 @@
 :root {
   color-scheme: light dark;
   --ground: #e9eef1; --card: #fbfdfe; --ink: #16324a; --quiet: #48627a; --track: #d3dee5; --switch-off: #6f8799;
-  --accent: #0f7c78; --on-accent: #fff; --bad: #b42318; --warn: #8f4a00; --thumb: 22px;
+  --accent: #0f7c78; --on-accent: #fff; --bad: #b42318; --warn: #8f4a00; --grip: 28px;
 }
 @media (prefers-color-scheme: dark) {
   :root { --ground: #0d1a24; --card: #152735; --ink: #e6eff5; --quiet: #a3b8c7; --track: #2d4355; --switch-off: #7890a1; --accent: #3fb8b0; --on-accent: #06201f; --bad: #ff8a7d; --warn: #f5b454; }
@@ -14,7 +14,7 @@ body { font: 15px/1.5 Plex, system-ui, sans-serif; background: var(--ground); co
 main { max-width: 760px; margin: 0 auto; padding: 28px 24px 40px; }
 h1 { font-size: 26px; font-weight: 600; letter-spacing: -.01em; line-height: 1.25; }
 h2 { font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
-.quiet, .state, .mem, .under, .onoff, .size { color: var(--quiet); }
+.quiet, .state, .mem, .onoff, .size { color: var(--quiet); }
 .says { color: var(--bad); font-weight: 600; }
 .says:empty, .note:empty, .mem:empty, .size:empty, .task:empty { display: none; }
 a { color: var(--accent); }
@@ -37,21 +37,25 @@ article { background: var(--card); border-radius: 14px; padding: 20px 22px; disp
 .switch[aria-checked=true] i { transform: translateX(20px); background: var(--on-accent); }
 .switch:disabled, input:disabled { cursor: progress; }
 
-/* One line shows both: the bar is how busy it is, the knob is the limit. Both are measured the way the browser places the knob. */
-.gauge { margin: 8px 0 2px; height: 30px; position: relative; --at: calc(var(--cpu) * (100% - var(--thumb)) + var(--thumb) / 2); }
-.gauge::before { content: ""; position: absolute; inset: 11px 0; border-radius: 4px; background: linear-gradient(to right, var(--ink) var(--at), var(--track) var(--at)); }
+/* One line shows three numbers: the bar is how busy it is, and two half knobs are the limits, each with its flat side on its number.
+   The left half is the limit while he uses it, the right half the other one. They grip outward, so they never cover each other. */
+.gauge { margin: 8px 0; height: 30px; position: relative; }
+.gauge::before { content: ""; position: absolute; inset: 11px 0; border-radius: 4px; background: linear-gradient(to right, var(--ink) calc(var(--cpu) * 100%), var(--track) 0); }
 .away .gauge::before { background: var(--track); }
-.gauge input, .here input { appearance: none; background: none; height: 30px; margin: 0; cursor: pointer; }
-.gauge input { position: absolute; inset: 0; width: 100%; }
-.gauge input::-webkit-slider-thumb, .here input::-webkit-slider-thumb { appearance: none; width: var(--thumb); height: var(--thumb); border-radius: 50%; background: var(--accent); border: 4px solid var(--card); }
-.gauge input::-moz-range-thumb, .here input::-moz-range-thumb { box-sizing: border-box; width: var(--thumb); height: var(--thumb); border-radius: 50%; background: var(--accent); border: 4px solid var(--card); }
-.under { display: flex; justify-content: space-between; gap: 16px; }
-.here { display: flex; align-items: center; gap: 12px; margin-top: 10px; color: var(--quiet); }
-.here input { flex: 1; min-width: 0; background: linear-gradient(var(--track), var(--track)) center / 100% 4px no-repeat; }
-.here output { margin-left: auto; flex: none; }
-.run { min-width: 0; overflow-wrap: anywhere; }
-.limit { flex: none; }
-.task { font-weight: 600; overflow-wrap: anywhere; }
+.gauge input { appearance: none; background: none; position: absolute; top: -7px; left: 0; width: calc(100% + var(--grip)); height: 44px; margin: 0; cursor: pointer; pointer-events: none; }
+.gauge input { --knob: linear-gradient(to var(--side), var(--card) 1px, transparent 0), radial-gradient(circle at var(--flat) 50%, var(--accent) 10.5px, var(--card) 11px 14px, transparent 14.5px); }
+.gauge .here { left: calc(-1 * var(--grip)); --flat: 100%; --side: left; --round: 22px 0 0 22px; }
+.gauge .level { --flat: 0%; --side: right; --round: 0 22px 22px 0; }
+.gauge input::-webkit-slider-thumb { appearance: none; pointer-events: auto; width: var(--grip); height: 44px; border-radius: var(--round); background: var(--knob); }
+.gauge input::-moz-range-thumb { box-sizing: border-box; border: 0; pointer-events: auto; width: var(--grip); height: 44px; border-radius: var(--round); background: var(--knob); }
+.gauge input:focus-visible { outline: none; }
+.gauge input:focus-visible::-webkit-slider-thumb { outline: 3px solid var(--accent); outline-offset: -3px; }
+.gauge input:focus-visible::-moz-range-thumb { outline: 3px solid var(--accent); outline-offset: -3px; }
+.limits { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; color: var(--quiet); }
+.limits b { font-weight: 600; color: var(--ink); }
+.run { color: var(--quiet); overflow-wrap: anywhere; }
+.task:empty + .run { margin-top: 8px; }
+.task { margin-top: 8px; font-weight: 600; overflow-wrap: anywhere; }
 .size { margin-top: 10px; overflow-wrap: anywhere; }
 .note { margin-top: 6px; }
 .note.bad { color: var(--bad); font-weight: 600; }

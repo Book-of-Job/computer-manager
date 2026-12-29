@@ -2,7 +2,7 @@ import { store } from './store.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'computer-manager-key', EVERY = 20000;
-const cards = new Map();   // name -> { el, c, saving, touching, failed }
+const cards = new Map();   // name -> { el, c, saving, touching: '' | 'here' | 'level', failed }
 // Why it takes no tasks from other computers (`ready` in manager/tasks.py), and what to do about it.
 const TAKES = { 'signed out': 'Claude Code is signed out here, so other computers can’t send it tasks. Open Claude Code there and sign in.', 'no access': 'It can’t reach your GitHub projects, so other computers can’t send it tasks.' };
 let github = null, loadedAt = 0, timer = 0;
@@ -29,30 +29,29 @@ function draw(card) {
   q('.mem').textContent = c.online ? `${c.free} of ${c.memory} GB free` : '';
   q('.onoff').textContent = c.on ? 'On' : 'Off';
   const s = q('.switch'); s.setAttribute('aria-checked', c.on); s.setAttribute('aria-label', `${c.name} may work`); s.disabled = card.saving;
-  const h = q('.here input'); h.disabled = card.saving; h.setAttribute('aria-label', `${c.name}: how busy it may get while you use it, in percent`);
-  if (!card.touching) h.value = Math.min(c.here, c.level);
-  q('.here output').textContent = Number(h.value) >= c.level ? 'Same' : h.value + '%';
-  const r = q('.gauge input'); r.disabled = card.saving; r.setAttribute('aria-label', `${c.name}: how busy it may get, in percent`);
-  if (!card.touching) r.value = c.level;
+  const r = q('.level'); r.disabled = card.saving; r.setAttribute('aria-label', `${c.name}: how busy it may get when you’re not using it, in percent`);
+  if (card.touching !== 'level') r.value = c.level;
+  const h = q('.here'); h.disabled = card.saving; h.setAttribute('aria-label', `${c.name}: how busy it may get while you use it, in percent`);
+  if (card.touching !== 'here') h.value = Math.min(c.here, r.value);   // never above the other one
+  q('.low').textContent = h.value + '%'; q('.high').textContent = r.value + '%';
   q('.gauge').style.setProperty('--cpu', (c.online ? c.cpu : 0) / 100);
   q('.run').textContent = c.online ? (c.running.length ? 'Claude is running ' + c.running.join(', ') : 'Claude isn’t running anything') : c.seen ? 'Last seen ' + when(c.seen) : 'Hasn’t reported in yet';
   q('.task').textContent = c.online && c.task ? `Working on “${c.task.title}” in ${c.task.project}` : '';
   q('.size').textContent = size(c);
-  q('.limit').textContent = `Limit ${r.value}%`;
   const note = q('.note'); note.classList.toggle('bad', !!card.failed);
   note.textContent = card.failed || (card.saving ? 'Saving…' : c.seen && !c.applied ? (c.online ? 'Saved. It follows within about a minute.' : 'Saved. It follows when it’s back online.')
-    : c.online && c.claude === false ? 'Claude Code wasn’t found here, so it can’t take work.' : c.online && c.on && TAKES[c.takes] ? TAKES[c.takes] : over ? `New heavy work waits until it’s under ${now}%.` : c.online && !c.sees && c.here < c.level ? 'It can’t tell when you’re using it, so only the main limit counts.' : '');
+    : c.online && c.claude === false ? 'Claude Code wasn’t found here, so it can’t take work.' : c.online && c.on && TAKES[c.takes] ? TAKES[c.takes] : over ? `New heavy work waits until it’s under ${now}%.` : c.online && !c.sees && c.here < c.level ? 'It can’t tell when you’re using it, so only the higher limit counts.' : '');
 }
 
 function cardFor(name) {
   if (cards.has(name)) return cards.get(name);
-  const el = $('card').content.firstElementChild.cloneNode(true), card = { el, c: null, saving: false, touching: false, failed: '' };
-  const r = el.querySelector('.gauge input'), h = el.querySelector('.here input');
+  const el = $('card').content.firstElementChild.cloneNode(true), card = { el, c: null, saving: false, touching: '', failed: '' };
+  const r = el.querySelector('.level'), h = el.querySelector('.here');
   el.querySelector('.switch').addEventListener('click', () => change(card, { on: !card.c.on }));
-  r.addEventListener('input', () => { card.touching = true; if (r.value < 10) r.value = 10; draw(card); });
-  r.addEventListener('change', () => { card.touching = false; const level = Number(r.value); if (level !== card.c.level) change(card, { level }); else draw(card); });
-  h.addEventListener('input', () => { card.touching = true; if (Number(h.value) > card.c.level) h.value = card.c.level; draw(card); });
-  h.addEventListener('change', () => { card.touching = false; const here = Number(h.value) >= card.c.level ? 100 : Number(h.value); if (here !== card.c.here) change(card, { here }); else draw(card); });
+  r.addEventListener('input', () => { card.touching = 'level'; if (r.value < 10) r.value = 10; draw(card); });
+  r.addEventListener('change', () => { card.touching = ''; const level = Number(r.value); if (level !== card.c.level) change(card, { level }); else draw(card); });
+  h.addEventListener('input', () => { card.touching = 'here'; h.value = Math.max(10, Math.min(h.value, card.c.level)); draw(card); });
+  h.addEventListener('change', () => { card.touching = ''; const here = Number(h.value) >= card.c.level ? 100 : Number(h.value); if (here !== card.c.here) change(card, { here }); else draw(card); });
   cards.set(name, card); $('cards').append(el);
   return card;
 }
