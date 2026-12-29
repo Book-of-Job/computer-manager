@@ -69,21 +69,5 @@ export function store({ key, repo = 'winkyfaceemoji/computer-manager-data', api 
       } catch (e) { if (e.kind !== 'race' || tries >= 4) throw e; }
     }
   }
-  // Any other file, as bytes; null when it isn't there.
-  async function read(file, ref) {
-    try { return new Uint8Array(await (await call(`contents/${file}?ref=${encodeURIComponent(ref)}`, { headers: { Accept: 'application/vnd.github.raw+json' } })).arrayBuffer()); }
-    catch (e) { if (e.status === 404) return null; throw e; }
-  }
-  // Replace a file on main with what make(its bytes or null) returns, starting again if something else saved in between.
-  async function write(file, message, make) {
-    for (let tries = 0; ; tries++) {
-      let old = null;
-      try { old = await (await call(`contents/${file}?ref=main`)).json(); } catch (e) { if (e.status !== 404) throw e; }
-      const bytes = await make(old && unb64(old.content));
-      try { await call('contents/' + file, { method: 'PUT', body: JSON.stringify({ message, content: b64(bytes), branch: 'main', ...(old && { sha: old.sha }) }) }); return; }
-      catch (e) { if (e.kind !== 'race' || tries >= 4) throw e; }
-    }
-  }
-  const computers = async () => (await (await call('git/matching-refs/heads/status/')).json()).map((r) => r.ref.slice('refs/heads/status/'.length)).filter((n) => NAME.test(n));
-  return { load, save, narrow, read, write, computers };
+  return { load, save, narrow };
 }

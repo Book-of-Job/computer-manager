@@ -53,8 +53,6 @@ article { background: var(--card); border-radius: 14px; padding: 20px 22px; disp
 .limit { flex: none; }
 .note { margin-top: 6px; }
 .note.bad { color: var(--bad); font-weight: 600; }
-.to { margin: 0 0 12px; text-align: right; }
-.to a { color: var(--ink); }
 .foot { margin-top: 24px; }
 .foot button { background: none; border: 0; padding: 8px 0; color: var(--quiet); text-decoration: underline; cursor: pointer; }
 
